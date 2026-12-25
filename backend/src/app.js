@@ -1,11 +1,29 @@
-import express from 'express';
+import express from 'express'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { getConfig, projectRoot } from './config/config.js'
+import { openDatabase } from './database/db.js'
+import { createApiRouter } from './routes/index.js'
+import { protectApi } from './middleware/request.middleware.js'
+import { handleError } from './middleware/error.middleware.js'
 
-const app = express();
-
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-app.get('/', (req, res) => {
-  res.send('Hello World!');
-});
-export default app;
+// HTTP composition can be tested with a disposable repository adapter.
+// The real entry point, makeApp(), always opens MongoDB and never falls back.
+export function composeApp(models, config) {
+  const app = express()
+  app.disable('x-powered-by')
+  app.use(express.json({ limit: '24kb' }))
+  app.use('/api', protectApi, createApiRouter(models, config))
+  const dist = resolve(projectRoot, 'frontend/dist')
+  if (existsSync(dist)) {
+    app.use(express.static(dist))
+    app.get(/.*/, (req, res) => res.sendFile(resolve(dist, 'index.html')))
+  }
+  app.use(handleError)
+  return app
+}
+export async function makeApp(options = {}) {
+  const config = getConfig(options)
+  const { db, models } = await openDatabase(config)
+  return { app: composeApp(models, config), db }
+}
