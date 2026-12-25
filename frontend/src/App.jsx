@@ -1,146 +1,54 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, X } from 'lucide-react'
-import { api } from './api/client.js'
 import Brand from './components/common/Brand.jsx'
 import Navbar from './components/common/Navbar.jsx'
-import ErrorBox from './components/common/ErrorBox.jsx'
-import AuthModal from './components/common/AuthModal.jsx'
 import StudentPage from './pages/StudentPage.jsx'
-import VendorPage from './pages/VendorPage.jsx'
-import ProfileModal from './components/common/ProfileModal.jsx'
-import PrintPage from './pages/PrintPage.jsx'
+
+const demoMenu = [
+  { id: '1', name: 'Veg Samosa', category: 'Snacks', description: 'Crispy pastry with a spicy potato filling.', price: 15, emoji: '🥟', color: '#f5d79d', minutes: 8, available: true },
+  { id: '2', name: 'Masala Chai', category: 'Drinks', description: 'Ginger, cardamom and a splash of milk.', price: 12, emoji: '☕', color: '#e5b99b', minutes: 5, available: true },
+  { id: '3', name: 'Paneer Roll', category: 'Snacks', description: 'Soft wrap with paneer, onions and tangy chutney.', price: 65, emoji: '🌯', color: '#e9dca8', minutes: 12, available: true },
+  { id: '4', name: 'Veg Maggi', category: 'Meals', description: 'Hot noodles tossed with vegetables and masala.', price: 45, emoji: '🍜', color: '#f1d5a5', minutes: 10, available: true },
+  { id: '5', name: 'Aloo Paratha', category: 'Meals', description: 'Two stuffed parathas with curd and pickle.', price: 55, emoji: '🫓', color: '#efcda2', minutes: 15, available: true },
+  { id: '6', name: 'Cold Coffee', category: 'Drinks', description: 'Creamy chilled coffee, made fresh.', price: 50, emoji: '🥤', color: '#d7c6b5', minutes: 7, available: true },
+  { id: '7', name: 'Veg Thali', category: 'Meals', description: 'Rice, dal, sabzi, roti and salad.', price: 85, emoji: '🍛', color: '#d9e7bc', minutes: 20, available: true },
+]
 
 export default function App() {
-  const [user, setUser] = useState(null),
-    [menu, setMenu] = useState([]),
-    [view, setView] = useState('menu'),
-    [authOpen, setAuthOpen] = useState(false),
-    [profileOpen, setProfileOpen] = useState(false),
-    [toast, setToast] = useState(''),
-    [error, setError] = useState(''),
-    [loading, setLoading] = useState(true)
-  async function reloadMenu() {
-    try {
-      setMenu((await api('/menu')).menu)
-      setError('')
-    } catch (e) {
-      setError(e.message)
-    }
-  }
-  useEffect(() => {
-    Promise.all([
-      api('/auth/me')
-        .then((r) => setUser(r.user))
-        .catch((e) => {
-          if (e.status !== 401) setError(e.message)
-        }),
-      reloadMenu(),
-    ]).finally(() => setLoading(false))
-    let t = setInterval(reloadMenu, 12000)
-    return () => clearInterval(t)
-  }, [])
+  const [view, setView] = useState('menu')
+  const [toast, setToast] = useState('')
+  const user = { id: 'demo-student', name: 'Demo Student', role: 'student' }
+
   useEffect(() => {
     if (!toast) return
-    const t = setTimeout(() => setToast(''), 4000)
-    return () => clearTimeout(t)
+    const timeout = setTimeout(() => setToast(''), 4000)
+    return () => clearTimeout(timeout)
   }, [toast])
-  async function logout() {
-    try {
-      await api('/auth/logout', { method: 'POST' })
-      setProfileOpen(false)
-      setUser(null)
-      setView('menu')
-      setToast('Signed out.')
-    } catch (e) {
-      setToast(e.message)
-    }
-  }
-  function authSuccess(u) {
-    setUser(u)
-    setAuthOpen(false)
-    setToast('Welcome, ' + u.name + '!')
-  }
+
   return (
     <>
-      <Navbar
-        {...{ user, view, setView, logout }}
-        onSignIn={() => setAuthOpen(true)}
-        onProfile={() => setProfileOpen(true)}
+      <Navbar user={user} view={view} setView={setView} />
+      <div className="demo-banner" role="note">
+        Demo mode · Sample menu and local orders
+      </div>
+      <StudentPage
+        user={user}
+        menu={demoMenu}
+        reloadMenu={() => setToast('Menu is up to date.')}
+        notify={setToast}
+        view={view}
+        setView={setView}
       />
-      {import.meta.env.VITE_DEMO_MODE === 'true' && (
-        <div className="demo-banner" role="note">
-          Demo only · Use a fictional .test email and a unique test password.
-          Orders and accounts may reset.
-        </div>
-      )}
-      {error && (
-        <div className="global-error">
-          <ErrorBox message={error} />
-          <button className="secondary" onClick={reloadMenu}>
-            Retry
-          </button>
-        </div>
-      )}
-      {loading ? (
-        <main className="loading">
-          <div className="spinner" />
-          <p>Loading SmartCanteen…</p>
-        </main>
-      ) : ['vendor', 'admin'].includes(user?.role) ? (
-        <VendorPage
-          key={user.id}
-          menu={menu}
-          reloadMenu={reloadMenu}
-          notify={setToast}
-          isAdmin={user.role === 'admin'}
-        />
-      ) : (
-        <>
-          <div hidden={view === 'prints'}>
-            <StudentPage
-              user={user}
-              menu={menu}
-              reloadMenu={reloadMenu}
-              auth={() => setAuthOpen(true)}
-              notify={setToast}
-              view={view === 'prints' ? 'menu' : view}
-              setView={setView}
-            />
-          </div>
-          {view === 'prints' && (
-            <PrintPage
-              user={user}
-              auth={() => setAuthOpen(true)}
-              notify={setToast}
-            />
-          )}
-        </>
-      )}
       <footer>
         <Brand />
         <span>Built for campus life. Pick up, don’t queue.</span>
-        <span>SmartCanteen · v1.0</span>
+        <span>SmartCanteen · Demo</span>
       </footer>
-      {authOpen && (
-        <AuthModal onClose={() => setAuthOpen(false)} onAuth={authSuccess} />
-      )}
-      {profileOpen && user && (
-        <ProfileModal
-          user={user}
-          onClose={() => setProfileOpen(false)}
-          onSaved={setUser}
-          notify={setToast}
-        />
-      )}
       {toast && (
         <div className="toast" role="status">
           <CheckCircle2 size={22} />
           {toast}
-          <button
-            className="icon-btn"
-            aria-label="Dismiss"
-            onClick={() => setToast('')}
-          >
+          <button className="icon-btn" aria-label="Dismiss" onClick={() => setToast('')}>
             <X size={16} />
           </button>
         </div>

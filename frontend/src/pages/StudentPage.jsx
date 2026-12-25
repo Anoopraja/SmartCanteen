@@ -7,7 +7,6 @@ import {
   Search,
   RefreshCw,
 } from 'lucide-react'
-import { api } from '../api/client.js'
 import { money } from '../utils/format.js'
 import Empty from '../components/common/Empty.jsx'
 import ErrorBox from '../components/common/ErrorBox.jsx'
@@ -21,7 +20,6 @@ export default function StudentPage({
   user,
   menu,
   reloadMenu,
-  auth,
   notify,
   view,
   setView,
@@ -47,23 +45,10 @@ export default function StudentPage({
         .includes(query.toLowerCase()),
   )
   async function loadOrders() {
-    if (user?.role !== 'student') return
-    try {
-      const data = await api('/orders')
-      setOrders(data.orders)
-      setError('')
-    } catch (e) {
-      setError(e.message)
-    }
+    setError('')
   }
   useEffect(() => {
-    if (!user || user.role !== 'student') {
-      setOrders([])
-      return
-    }
-    loadOrders()
-    const t = setInterval(loadOrders, 5000)
-    return () => clearInterval(t)
+    setOrders((current) => current)
   }, [user?.id])
   function change(id, delta) {
     setCart((p) => {
@@ -75,40 +60,33 @@ export default function StudentPage({
     })
   }
   async function place() {
-    if (!user) {
-      auth()
-      return
-    }
     if (!count) return
     setBusy(true)
     setError('')
-    try {
-      await api('/orders', {
-        method: 'POST',
-        body: { items: cartItems.map((i) => ({ id: i.id, qty: i.qty })), note },
-      })
-      setCart({})
-      setNote('')
-      setShowCart(false)
-      setView('orders')
-      await loadOrders()
-      notify('Order placed! We’ll show when it’s ready.')
-    } catch (e) {
-      setError(e.message)
-      reloadMenu()
-    } finally {
-      setBusy(false)
+    const order = {
+      id: 'demo-' + Date.now(),
+      status: 'placed',
+      created: new Date().toISOString(),
+      eta: 15,
+      pickupCode: 'S' + String(Math.floor(100 + Math.random() * 900)),
+      items: cartItems.map((i) => ({ id: i.id, name: i.m.name, qty: i.qty, price: i.m.price })),
+      total,
+      note,
     }
+    setOrders((current) => [order, ...current])
+    setCart({})
+    setNote('')
+    setShowCart(false)
+    setView('orders')
+    setBusy(false)
+    notify('Order placed! This is a demo order.')
   }
   async function cancel(id) {
     if (!confirm('Cancel this order?')) return
-    try {
-      await api('/orders/' + id + '/cancel', { method: 'POST' })
-      await loadOrders()
-      notify('Order cancelled.')
-    } catch (e) {
-      setError(e.message)
-    }
+    setOrders((current) => current.map((order) =>
+      order.id === id ? { ...order, status: 'cancelled' } : order,
+    ))
+    notify('Order cancelled.')
   }
   const cartContent = (
     <Cart
