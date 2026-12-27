@@ -25,12 +25,13 @@ You need Node.js 24 (or a compatible Node.js 22.13+ installation), npm, and one 
    npm run dev
    ```
    React frontend: http://127.0.0.1:5173. Express API: http://127.0.0.1:4000. Vite proxies `/api`.
+   To run either service separately, use `npm run dev:api` and `npm run dev:web` in separate terminals.
 5. For a local built app on your PC:
    ```bash
    npm run build
-   npm start
+   npm run start:api
    ```
-   Open http://127.0.0.1:4000. Express serves both frontend and API. Both commands expect MongoDB to be reachable. Stop with Ctrl+C.
+   In a second terminal run `npm run start:web` and open http://127.0.0.1:4173. The frontend preview proxies `/api` to the API at http://127.0.0.1:4000. Both services expect MongoDB to be reachable. Stop each with Ctrl+C.
 
 ### Local demo accounts
 
@@ -128,4 +129,14 @@ TEST_MONGODB_URI="mongodb://127.0.0.1:27017" npm run test:mongo
 ```
 This uses randomly named test-only databases and deletes those specific test databases; it never uses your application MONGODB_URI. Without TEST_MONGODB_URI, the command attempts a disposable MongoMemoryServer (downloads the Mongo binary). The cloud execution environment blocked actual mongod startup; these real DB tests are supplied but not claimed passed there. See TEST-RESULTS.md. Optional browser tests require Playwright/Chromium, after build: `node tests/browser.cjs` and `node tests/print-browser.cjs`; set TEST_MONGODB_URI for real database coverage.
 
-For a live multi-user canteen, durable MongoDB/Atlas, HTTPS, strict origin configuration, strong credentials, storage backups, file scanning and review, throttling, monitoring and a tested recovery/retention process are required. Local built mode binds only to localhost. For Render/Netlify split hosting, use the included configuration and your own MongoDB URI in Render, plus the exact Netlify allowed origin and BACKEND_URL at build. Do not expose secrets in Git or Vite. This ZIP is a new MongoDB edition and does not change the already deployed SQLite demo until you explicitly deploy it.
+For a live multi-user canteen, durable MongoDB/Atlas, HTTPS, strict origin configuration, strong credentials, storage backups, file scanning and review, throttling, monitoring and a tested recovery/retention process are required. Local services bind only to localhost.
+
+### Deploy the frontend and API separately
+
+The frontend and backend have independent `package.json` and lockfiles. Deploy the frontend to Vercel with the project Root Directory set to `frontend`, Build Command `npm run build`, and Output Directory `dist`. Deploy the API to Render using the included `render.yaml` Blueprint, which sets its Root Directory to `backend` and installs only the backend dependencies.
+
+The Vercel rewrite in `frontend/vercel.json` proxies `/api/*` to `https://smartcanteen2-api.onrender.com`. If Render gives your service a different URL, update that destination to the exact Render origin before deploying the frontend. The browser stays on the Vercel origin for API calls, preserving the app's same-origin session cookie and request protections.
+
+Configure these values in the Render service environment: `MONGODB_URI`, `ADMIN_PASSWORD`, `VENDOR_PASSWORD`, `ALLOWED_ORIGINS`, and `CLOUDINARY_URL` if uploads are enabled. Set `ALLOWED_ORIGINS` to the exact HTTPS origin of your Vercel site, without a trailing slash. Keep `HOST=0.0.0.0`. Deploy the API first, then deploy the frontend; after that, either project can be deployed independently. Do not put database, admin, vendor, or Cloudinary secrets in Vercel or any `VITE_*` variable.
+
+The root `package.json` remains for combined local development and tests. This ZIP is a new MongoDB edition and does not change the already deployed SQLite demo until you explicitly deploy it.

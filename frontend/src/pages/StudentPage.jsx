@@ -8,6 +8,7 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { money } from '../utils/format.js'
+import { api } from '../api/client.js'
 import Empty from '../components/common/Empty.jsx'
 import ErrorBox from '../components/common/ErrorBox.jsx'
 import Modal from '../components/common/Modal.jsx'
@@ -21,6 +22,7 @@ export default function StudentPage({
   menu,
   reloadMenu,
   notify,
+  auth,
   view,
   setView,
 }) {
@@ -45,11 +47,20 @@ export default function StudentPage({
         .includes(query.toLowerCase()),
   )
   async function loadOrders() {
-    setError('')
+    if (!user) {
+      setOrders([])
+      return
+    }
+    try {
+      setOrders((await api('/orders')).orders)
+      setError('')
+    } catch (e) {
+      setError(e.message)
+    }
   }
   useEffect(() => {
-    setOrders((current) => current)
-  }, [user?.id])
+    if (view === 'orders') loadOrders()
+  }, [view, user?.id])
   function change(id, delta) {
     setCart((p) => {
       const n = Math.min(10, Math.max(0, (p[id] || 0) + delta))
@@ -61,32 +72,41 @@ export default function StudentPage({
   }
   async function place() {
     if (!count) return
+    if (!user) {
+      auth()
+      return
+    }
     setBusy(true)
     setError('')
-    const order = {
-      id: 'demo-' + Date.now(),
-      status: 'placed',
-      created: new Date().toISOString(),
-      eta: 15,
-      pickupCode: 'S' + String(Math.floor(100 + Math.random() * 900)),
-      items: cartItems.map((i) => ({ id: i.id, name: i.m.name, qty: i.qty, price: i.m.price })),
-      total,
-      note,
+    try {
+      const { order } = await api('/orders', {
+        method: 'POST',
+        body: {
+          items: cartItems.map(({ id, qty }) => ({ id, qty })),
+          note,
+        },
+      })
+      setOrders((current) => [order, ...current])
+      setCart({})
+      setNote('')
+      setShowCart(false)
+      setView('orders')
+      notify('Order placed.')
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
     }
-    setOrders((current) => [order, ...current])
-    setCart({})
-    setNote('')
-    setShowCart(false)
-    setView('orders')
-    setBusy(false)
-    notify('Order placed! This is a demo order.')
   }
   async function cancel(id) {
     if (!confirm('Cancel this order?')) return
-    setOrders((current) => current.map((order) =>
-      order.id === id ? { ...order, status: 'cancelled' } : order,
-    ))
-    notify('Order cancelled.')
+    try {
+      await api('/orders/' + id + '/cancel', { method: 'POST' })
+      await loadOrders()
+      notify('Order cancelled.')
+    } catch (e) {
+      setError(e.message)
+    }
   }
   const cartContent = (
     <Cart

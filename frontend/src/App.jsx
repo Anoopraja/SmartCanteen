@@ -1,23 +1,40 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { CheckCircle2, X } from 'lucide-react'
+import { api } from './api/client.js'
 import Brand from './components/common/Brand.jsx'
 import Navbar from './components/common/Navbar.jsx'
-import StudentPage from './pages/StudentPage.jsx'
-
-const demoMenu = [
-  { id: '1', name: 'Veg Samosa', category: 'Snacks', description: 'Crispy pastry with a spicy potato filling.', price: 15, emoji: '🥟', color: '#f5d79d', minutes: 8, available: true },
-  { id: '2', name: 'Masala Chai', category: 'Drinks', description: 'Ginger, cardamom and a splash of milk.', price: 12, emoji: '☕', color: '#e5b99b', minutes: 5, available: true },
-  { id: '3', name: 'Paneer Roll', category: 'Snacks', description: 'Soft wrap with paneer, onions and tangy chutney.', price: 65, emoji: '🌯', color: '#e9dca8', minutes: 12, available: true },
-  { id: '4', name: 'Veg Maggi', category: 'Meals', description: 'Hot noodles tossed with vegetables and masala.', price: 45, emoji: '🍜', color: '#f1d5a5', minutes: 10, available: true },
-  { id: '5', name: 'Aloo Paratha', category: 'Meals', description: 'Two stuffed parathas with curd and pickle.', price: 55, emoji: '🫓', color: '#efcda2', minutes: 15, available: true },
-  { id: '6', name: 'Cold Coffee', category: 'Drinks', description: 'Creamy chilled coffee, made fresh.', price: 50, emoji: '🥤', color: '#d7c6b5', minutes: 7, available: true },
-  { id: '7', name: 'Veg Thali', category: 'Meals', description: 'Rice, dal, sabzi, roti and salad.', price: 85, emoji: '🍛', color: '#d9e7bc', minutes: 20, available: true },
-]
+const StudentPage = lazy(() => import('./pages/StudentPage.jsx'))
+const VendorPage = lazy(() => import('./pages/VendorPage.jsx'))
+const PrintPage = lazy(() => import('./pages/PrintPage.jsx'))
+const AuthModal = lazy(() => import('./components/common/AuthModal.jsx'))
+const ProfileModal = lazy(() => import('./components/common/ProfileModal.jsx'))
 
 export default function App() {
   const [view, setView] = useState('menu')
   const [toast, setToast] = useState('')
-  const user = { id: 'demo-student', name: 'Demo Student', role: 'student' }
+  const [user, setUser] = useState(null)
+  const [menu, setMenu] = useState([])
+  const [appReady, setAppReady] = useState(false)
+  const [authOpen, setAuthOpen] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    Promise.allSettled([api('/auth/me'), api('/menu')]).then(
+      ([session, menuResult]) => {
+        if (!active) return
+        if (session.status === 'fulfilled') setUser(session.value.user)
+        else if (session.reason.status !== 401)
+          setToast(session.reason.message)
+        if (menuResult.status === 'fulfilled') setMenu(menuResult.value.menu)
+        else setToast(menuResult.reason.message)
+        setAppReady(true)
+      },
+    )
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     if (!toast) return
@@ -25,25 +42,93 @@ export default function App() {
     return () => clearTimeout(timeout)
   }, [toast])
 
+  async function reloadMenu() {
+    try {
+      const result = await api('/menu')
+      setMenu(result.menu)
+    } catch (error) {
+      setToast(error.message)
+    }
+  }
+
+  function onAuth(nextUser) {
+    setUser(nextUser)
+    setAuthOpen(false)
+    setView(nextUser.role === 'student' ? 'menu' : 'workspace')
+  }
+
+  async function signOut() {
+    try {
+      await api('/auth/logout', { method: 'POST' })
+    } catch (error) {
+      setToast(error.message)
+    }
+    setUser(null)
+    setProfileOpen(false)
+    setView('menu')
+    setToast('You have signed out.')
+  }
+
+  const studentView = !user || user.role === 'student'
+
   return (
     <>
-      <Navbar user={user} view={view} setView={setView} />
-      <div className="demo-banner" role="note">
-        Demo mode · Sample menu and local orders
-      </div>
-      <StudentPage
+      <Navbar
         user={user}
-        menu={demoMenu}
-        reloadMenu={() => setToast('Menu is up to date.')}
-        notify={setToast}
         view={view}
         setView={setView}
+        onLogin={() => setAuthOpen(true)}
+        onProfile={() => setProfileOpen(true)}
+        onLogout={signOut}
       />
+      {!appReady ? (
+        <div className="loading" role="status">Loading SmartCanteen…</div>
+      ) : (
+        <Suspense fallback={<div className="loading" role="status">Loading…</div>}>
+          {studentView && view !== 'workspace' ? (
+            view === 'prints' ? (
+              <PrintPage user={user} auth={() => setAuthOpen(true)} notify={setToast} />
+            ) : (
+              <StudentPage
+                user={user}
+                menu={menu}
+                reloadMenu={reloadMenu}
+                notify={setToast}
+                auth={() => setAuthOpen(true)}
+                view={view}
+                setView={setView}
+              />
+            )
+          ) : (
+            <VendorPage
+              menu={menu}
+              reloadMenu={reloadMenu}
+              notify={setToast}
+              isAdmin={user?.role === 'admin'}
+            />
+          )}
+        </Suspense>
+      )}
       <footer>
         <Brand />
         <span>Built for campus life. Pick up, don’t queue.</span>
-        <span>SmartCanteen · Demo</span>
+        <span>SmartCanteen</span>
       </footer>
+      {authOpen && !user && (
+        <Suspense fallback={null}>
+          <AuthModal onClose={() => setAuthOpen(false)} onAuth={onAuth} />
+        </Suspense>
+      )}
+      {profileOpen && user && (
+        <Suspense fallback={null}>
+          <ProfileModal
+            user={user}
+            onClose={() => setProfileOpen(false)}
+            onSaved={setUser}
+            notify={setToast}
+          />
+        </Suspense>
+      )}
       {toast && (
         <div className="toast" role="status">
           <CheckCircle2 size={22} />

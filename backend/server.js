@@ -3,8 +3,10 @@ import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { projectRoot } from './src/config/config.js'
 import { makeApp } from './src/app.js'
+import dotenv from "dotenv"
 
 export { makeApp }
+dotenv.config()
 
 if (
   process.argv[1] &&
