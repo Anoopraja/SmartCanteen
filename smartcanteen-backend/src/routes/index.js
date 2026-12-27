@@ -5,11 +5,13 @@ import orders from './order.js';
 import prints from './print.js';
 import reviews from './review.js';
 import admin from './admin.js';
+import profile from './profile.js';
 import { listHostels } from '../controllers/adminController.js';
 
 const router = Router();
 router.get('/hostels', listHostels);
 router.use('/auth', auth);
+router.use('/profile', profile);
 router.use('/menu', menu);
 router.use('/orders', orders);
 router.use('/prints', prints);

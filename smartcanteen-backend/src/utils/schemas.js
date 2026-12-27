@@ -7,6 +7,10 @@ const name = z.string().trim().min(2).max(60);
 export const registration = z.object({ name, email, password: z.string().min(8).max(72) });
 export const account = registration.extend({ hostel: id });
 export const login = z.object({ email, password: z.string().min(1).max(72) });
+export const profileUpdate = z.object({
+  name,
+  phone: z.string().trim().max(20).regex(/^\+?[0-9 ()-]{7,20}$/).or(z.literal('')).optional(),
+});
 export const hostel = z.object({ name });
 export const item = z.object({ name, price: z.number().int().min(1).max(10000), available: z.boolean().optional() });
 export const itemUpdate = item.partial();
