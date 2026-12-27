@@ -8,6 +8,7 @@ import Print from './pages/Print.jsx';
 import Orders from './pages/Orders.jsx';
 import Canteen from './pages/Canteen.jsx';
 import Admin from './pages/Admin.jsx';
+import Profile from './pages/Profile.jsx';
 
 export default function App() {
   const [user, setUser] = useState();
@@ -34,6 +35,7 @@ export default function App() {
         {role === 'student' && <><NavLink to="/print">Printouts</NavLink><NavLink to="/orders">My orders</NavLink></>}
         {role === 'canteen' && <NavLink to="/canteen">Canteen desk</NavLink>}
         {role === 'admin' && <NavLink to="/admin">Admin</NavLink>}
+        {user && <NavLink to="/profile">Profile</NavLink>}
       </nav>
       <Routes>
         <Route path="/" element={<Home user={user} query={query} />} />
@@ -42,6 +44,7 @@ export default function App() {
         <Route path="/orders" element={only('student', <Orders />)} />
         <Route path="/canteen" element={only('canteen', <Canteen />)} />
         <Route path="/admin" element={only('admin', <Admin />)} />
+        <Route path="/profile" element={user ? <Profile user={user} onUpdated={setUser} /> : <Navigate to="/login" />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </div>

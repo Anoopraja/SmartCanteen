@@ -16,6 +16,8 @@ async function request(path, method = 'GET', body) {
 
 export const api = {
   me: () => request('/auth/me'),
+  profile: () => request('/profile'),
+  updateProfile: (b) => request('/profile', 'PATCH', b),
   login: (b) => request('/auth/login', 'POST', b),
   register: (b) => request('/auth/register', 'POST', b),
   logout: () => request('/auth/logout', 'POST'),
