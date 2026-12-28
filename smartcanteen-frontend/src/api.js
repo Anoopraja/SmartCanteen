@@ -1,17 +1,22 @@
-const BASE = import.meta.env.VITE_API_URL || '/api';
+import axios from 'axios';
+
+const client = axios.create({
+  baseURL: import.meta.env.DEV ? '/api' : import.meta.env.VITE_API_URL || '/api',
+  withCredentials: true,
+  headers: { 'X-Requested-With': 'SmartCanteen' },
+});
 
 async function request(path, method = 'GET', body) {
-  const isForm = body instanceof FormData;
-  const res = await fetch(BASE + path, {
+  try {
+    const res = await client.request({
+      url: path,
     method,
-    credentials: 'include',
-    headers: { 'X-Requested-With': 'SmartCanteen', ...(body && !isForm && { 'Content-Type': 'application/json' }) },
-    body: isForm ? body : body && JSON.stringify(body),
-  });
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || 'Request failed');
-  return data;
+      data: body,
+    });
+    return res.status === 204 ? null : res.data;
+  } catch (error) {
+    throw new Error(error.response?.data?.message || 'Request failed');
+  }
 }
 
 export const api = {

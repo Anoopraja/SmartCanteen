@@ -7,8 +7,13 @@ import routes from './routes/index.js';
 import { csrf, errorHandler } from './middlewares/common.js';
 
 const app = express();
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+	.split(',')
+	.map((origin) => origin.trim())
+	.filter(Boolean);
+
 app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_URL, credentials: true }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, limit: 600 }));
 app.use(express.json({ limit: '50kb' }));
 app.use(cookieParser());
